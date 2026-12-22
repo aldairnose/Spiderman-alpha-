@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Spider-Man: Doomsday Fall — Ultimate Edition</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+:root{--red:#e62429;--blue:#163b7a;--gold:#ffd166;--panel:rgba(10,8,15,.86)}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#09060a;color:#fff;font-family:'Press Start 2P',monospace;touch-action:none}
+#game{position:relative;width:100%;height:100%;max-width:1200px;max-height:720px;margin:auto;overflow:hidden;background:#180b12;box-shadow:0 0 45px #7f1d1d}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#hud{position:absolute;inset:0;padding:12px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.hudrow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.panel{background:var(--panel);border:2px solid #aeb4c2;padding:9px 10px;box-shadow:3px 3px #000}
+.small{font-size:8px;color:#cbd5e1;line-height:1.7}
+.value{font-size:13px;color:white;margin-top:5px;text-shadow:2px 2px #7f1d1d}
+.bar{height:11px;width:clamp(100px,24vw,175px);border:2px solid white;background:#35151d;margin-top:5px}
+.fill{height:100%;width:100%;background:#e2e8f0;transition:width .08s}
+#bossHud{position:absolute;top:78px;left:50%;transform:translateX(-50%);width:min(260px,55vw);display:none;text-align:center}
+#bossBar{width:100%;background:#4b1118}
+#alert{position:absolute;top:43%;left:0;width:100%;text-align:center;color:#ff5b61;font-size:clamp(9px,2vw,14px);text-shadow:2px 2px #000;pointer-events:none}
+#bottom{display:flex;justify-content:space-between;align-items:end;gap:8px;font-size:7px;color:#e2e8f0;text-shadow:2px 2px #000}
+#powers{position:absolute;right:12px;bottom:45px;display:flex;gap:7px;pointer-events:auto}
+.power{font:8px 'Press Start 2P';padding:10px 8px;border:2px solid white;background:#172554;color:white;box-shadow:3px 3px #000;min-width:76px}
+.power:active{transform:scale(.94)}
+#boost{background:#9a3412}#double{background:#5b21b6}#rescue{background:#166534}
+.overlay{position:absolute;inset:0;z-index:5;background:rgba(5,3,9,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:15px}
+.hidden{display:none!important}
+h1{font-size:clamp(17px,4vw,30px);line-height:1.5;color:var(--red);text-shadow:4px 4px #000,0 0 18px #e62429}
+.subtitle{font-size:clamp(8px,1.8vw,11px);line-height:2;color:#dbe2ee;max-width:650px}
+.info{font-size:8px;line-height:2.1;color:#ffe08a;border:2px solid #facc15;background:#0008;padding:12px;max-width:650px}
+.mainbtn{font:11px 'Press Start 2P';padding:14px 18px;background:#b91c1c;color:white;border:3px solid white;box-shadow:4px 4px #000}
+.mainbtn:active{transform:scale(.96)}
+#slowmo{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 rgba(180,220,255,0);transition:box-shadow .15s}
+#slowmo.active{box-shadow:inset 0 0 90px rgba(150,210,255,.55)}
+#soundBtn{position:absolute;left:12px;bottom:44px;pointer-events:auto;font:8px 'Press Start 2P';padding:8px;background:#111827;color:#fff;border:1px solid #fff}
+#shopBtn{font:9px 'Press Start 2P';padding:11px 12px;background:#7c3aed;color:white;border:2px solid white;box-shadow:3px 3px #000}
+#shop{gap:10px;overflow:auto}
+#shopGrid{display:grid;grid-template-columns:repeat(2,minmax(125px,1fr));gap:8px;width:min(540px,95vw);max-height:48vh;overflow:auto;padding:4px}
+.skinCard{background:#111827;border:2px solid #64748b;padding:9px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:7px;line-height:1.7}
+.skinPreview{width:38px;height:48px;position:relative;background:var(--suit);border:3px solid #0b1020;box-shadow:inset 0 -13px var(--pants)}
+.skinPreview:before{content:'';position:absolute;width:25px;height:22px;left:3px;top:-17px;background:var(--mask);border:2px solid #111827}
+.skinPreview:after{content:'◆';position:absolute;left:11px;top:-12px;color:white;font-size:8px}
+.skinCard button{font:7px 'Press Start 2P';padding:8px 6px;background:#334155;color:white;border:1px solid white}
+.skinCard button:disabled{opacity:.5}
+#shopClose{font:9px 'Press Start 2P';padding:10px;background:#991b1b;color:white;border:2px solid white}
+@media(max-width:600px){#hud{padding:8px}.panel{padding:7px}.small{font-size:6px}.value{font-size:10px}#bottom{font-size:6px}.power{font-size:6px;min-width:0;padding:9px 6px}#powers{right:7px;bottom:43px;gap:5px}.info{font-size:7px}}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="c" width="640" height="360"></canvas>
+<div id="slowmo"></div>
+<div id="hud">
+ <div class="hudrow">
+  <div class="panel"><div class="small">ESTABILIDAD</div><div class="bar"><div id="stability" class="fill"></div></div><div class="small" id="webState">TELARAÑA LISTA</div></div>
+  <div class="panel" style="text-align:center"><div class="small">MONEDAS</div><div id="coinHud" class="value">🪙 0</div></div>
+  <div class="panel" style="text-align:right"><div class="small">DISTANCIA</div><div id="distance" class="value">0 m</div><div class="small" id="best">RÉCORD: 0 m</div></div>
+ </div>
+ <div id="bossHud"><div class="small">JEFE: COLOSO MECÁNICO</div><div class="bar" id="bossBar"><div id="bossHealth" class="fill" style="background:#ef4444"></div></div></div>
+ <div id="alert"></div>
+ <div id="bottom"><span>MANTÉN PANTALLA: BALANCEO</span><span>R: SALVADA</span></div>
+</div>
+<div id="powers">
+ <button class="power" id="boost">IMPULSO<br>⚡</button>
+ <button class="power" id="double">RED DOBLE<br>🕸</button>
+ <button class="power" id="rescue">SALVAR<br>R</button>
+</div>
+<button id="soundBtn">SONIDO: ON</button>
+<div id="start" class="overlay">
+ <h1>SPIDER-MAN<br>DOOMSDAY FALL</h1>
+ <p class="subtitle">ULTIMATE EDITION<br>La ciudad está cayendo. Sobrevive, domina el balanceo y enfréntate al Coloso Mecánico.</p>
+ <div class="info">• MANTÉN PULSADO para lanzar y sostener la telaraña.<br>• SUELTA para tomar impulso.<br>• IMPULSO: aceleración aérea.<br>• RED DOBLE: ataque especial contra el jefe.<br>• SALVAR o tecla R: salvada de emergencia.<br>• En computadora: ESPACIO para balancear.</div>
+ <button class="mainbtn" id="startBtn">INICIAR MISIÓN</button>\n <button id="shopBtn">🛍 TIENDA DE TRAJES</button>
+</div>
+<div id="shop" class="overlay hidden">
+ <h1>TIENDA DE TRAJES</h1>
+ <p class="subtitle">Desbloquea estilos con las monedas que recojas durante tus partidas.</p>
+ <p class="info">🪙 MONEDAS: <span id="shopCoins">0</span><br><br><span id="secretProgress">MILES: 0/20 victorias seguidas<br>MIGUEL: derrota al Coloso + 500 monedas</span></p>
+ <div id="shopGrid"></div>
+ <button id="shopClose">VOLVER</button>
+</div>
+<div id="end" class="overlay hidden">
+ <h1 id="endTitle">¡IMPACTO!</h1>
+ <p class="subtitle" id="stats"></p>
+ <button class="mainbtn" id="againBtn">VOLVER A INTENTAR</button>
+</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const W=640,H=360,GROUND=318, $=id=>document.getElementById(id);
+const ui={start:$('start'),end:$('end'),title:$('endTitle'),stats:$('stats'),stability:$('stability'),distance:$('distance'),best:$('best'),alert:$('alert'),webState:$('webState'),bossHud:$('bossHud'),bossHealth:$('bossHealth'),slow:$('slowmo'),sound:$('soundBtn')};
+let state='START',last=0,cam=0,dist=0,best=Number(localStorage.getItem('ddf_preview_best')||0),shake=0,slow=0,soundOn=true,audio=null;
+if(localStorage.getItem('ddf_preview_coins')===null)localStorage.setItem('ddf_preview_coins','999');
+let coins=Number(localStorage.getItem('ddf_preview_coins')||999),coinItems=[],coinSpawn=0;
+const skins=[
+ {id:'classic',name:'Clásico',price:0,suit:'#d91625',pants:'#173b7a',mask:'#d91625'},
+ {id:'stealth',name:'Sigilo',price:45,suit:'#171923',pants:'#303746',mask:'#080b12'},
+ {id:'iron',name:'Armadura',price:90,suit:'#b8c5d6',pants:'#334155',mask:'#94a3b8'},
+ {id:'symbiote',name:'Simbionte',price:140,suit:'#09090b',pants:'#171717',mask:'#09090b'},
+ {id:'spider2099',name:'Futuro 2099',price:200,suit:'#153b83',pants:'#991b1b',mask:'#153b83'},
+ {id:'gold',name:'Dorado',price:300,suit:'#eab308',pants:'#92400e',mask:'#facc15'},
+ {id:'miles',name:'Miles Morales',secret:true,requirement:'20 partidas seguidas sin caer',suit:'#111318',pants:'#24242b',mask:'#111318'},
+ {id:'miguel',name:"Miguel O'Hara",secret:true,requirement:'Derrota al Coloso y reúne 500 monedas',suit:'#16428a',pants:'#b91c35',mask:'#16428a'}
+];
+let owned=JSON.parse(localStorage.getItem('ddf_preview_owned')||'["classic"]');
+owned=[...new Set([...owned,'stealth','armor','symbiote','gold','miles','miguel'])];
+localStorage.setItem('ddf_preview_owned',JSON.stringify(owned));
+let selectedSkin=localStorage.getItem('ddf_preview_skin')||'classic';
+let survivalStreak=Number(localStorage.getItem('ddf_preview_survival_streak')||0);
+let bossDefeated=localStorage.getItem('ddf_preview_boss_defeated')==='1';
+function saveWallet(){
+ localStorage.setItem('ddf_preview_coins',coins);
+ localStorage.setItem('ddf_preview_owned',JSON.stringify(owned));
+ localStorage.setItem('ddf_preview_skin',selectedSkin);
+ localStorage.setItem('ddf_preview_survival_streak',survivalStreak);
+ localStorage.setItem('ddf_preview_boss_defeated',bossDefeated?'1':'0');
+}
+function checkSecretSkins(){
+ let unlockedNow=[];
+ if(survivalStreak>=20&&!owned.includes('miles')){owned.push('miles');unlockedNow.push('¡MILES MORALES DESBLOQUEADO!')}
+ if(bossDefeated&&coins>=500&&!owned.includes('miguel')){owned.push('miguel');unlockedNow.push("¡MIGUEL O'HARA DESBLOQUEADO!")}
+ saveWallet();
+ if(unlockedNow.length){ui.alert.textContent='★ '+unlockedNow.join(' ★ ');beep(880,.28,'sawtooth')}
+}
+function currentSkin(){return skins.find(x=>x.id===selectedSkin)||skins[0]}
+function renderShop(){
+ $('shopCoins').textContent=coins;
+ $('secretProgress').innerHTML=`MILES: ${Math.min(20,survivalStreak)}/20 partidas seguidas sin caer<br>MIGUEL: ${bossDefeated?'Coloso derrotado':'Coloso pendiente'} · ${Math.min(500,coins)}/500 monedas`;
+ $('shopGrid').innerHTML=skins.map(sk=>{
+  const has=owned.includes(sk.id),chosen=selectedSkin===sk.id;
+  const lockedSecret=sk.secret&&!has;
+  const action=chosen?'EQUIPADO':has?'ELEGIR':lockedSecret?'SECRETA 🔒':`COMPRAR ${sk.price} 🪙`;
+  const requirement=sk.secret&&!has?`<span style="color:#facc15">${sk.requirement}</span>`:'';
+  return `<div class="skinCard"><div class="skinPreview" style="--suit:${sk.suit};--pants:${sk.pants};--mask:${sk.mask}"></div><b>${sk.name}</b>${requirement}<button data-skin="${sk.id}" ${chosen||lockedSecret?'disabled':''}>${action}</button></div>`;
+ }).join('');
+ $('shopGrid').querySelectorAll('button[data-skin]').forEach(btn=>btn.addEventListener('click',()=>{
+  const sk=skins.find(x=>x.id===btn.dataset.skin);if(!sk)return;
+  if(owned.includes(sk.id)){selectedSkin=sk.id;saveWallet();renderShop();beep(560,.08);return}
+  if(sk.secret)return;
+  if(coins>=sk.price){coins-=sk.price;owned.push(sk.id);selectedSkin=sk.id;saveWallet();renderShop();beep(760,.12)}
+  else {ui.alert.textContent='¡NECESITAS MÁS MONEDAS!';beep(120,.12)}
+ }));
+}
+let hold=false,lastTap=0,buildings=[],ash=[],sparks=[],shots=[],time=0,spawnTimer=0;
+const hero={x:120,y:115,vx:245,vy:0,r:9,web:false,ax:0,ay:0,len:130,stability:100,jam:0,angle:0,boost:0,doubleCd:0,rescueCd:0,invuln:0};
+const boss={active:false,x:0,y:95,hp:100,max:100,fire:1.8,phase:0};
+function beep(freq=440,dur=.08,type='square'){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=freq;g.gain.value=.045;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch(e){}}
+function particles(x,y,color,n=8,speed=100){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,s=(.25+Math.random())*speed;sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.3+Math.random()*.4,max:.7,color,size:1+Math.random()*2})}}
+function makeWorld(){buildings=[];let x=0;while(x<1800){let w=35+Math.random()*65,h=80+Math.random()*155;buildings.push({x,w,h,cut:Math.random(),lights:Array.from({length:12},()=>({x:Math.random()*w,y:Math.random()*h,on:Math.random()>.45}))});x+=w+15}ash=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:-20-Math.random()*40,vy:10+Math.random()*30,s:1+Math.random()*2}))}
+function reset(){coinItems=[];coinSpawn=0;Object.assign(hero,{x:120,y:115,vx:245,vy:0,web:false,stability:100,jam:0,angle:0,boost:0,doubleCd:0,rescueCd:0,invuln:0});cam=0;dist=0;shake=0;slow=0;time=0;spawnTimer=0;sparks=[];shots=[];boss.active=false;boss.hp=100;boss.fire=1.8;hold=false;makeWorld();ui.alert.textContent='';ui.bossHud.style.display='none';ui.slow.classList.remove('active')}
+function start(){reset();state='PLAY';ui.start.classList.add('hidden');ui.end.classList.add('hidden');last=performance.now();beep(620,.12)}
+function finish(win=false){
+ if(state!=='PLAY')return;
+ state=win?'WIN':'OVER';hero.web=false;
+ if(dist>best){best=dist;localStorage.setItem('ddf_preview_best',best)}
+ if(win){
+  survivalStreak++;
+  bossDefeated=true;
+  coins+=100; // recompensa por derrotar al Coloso
+  ui.title.textContent='¡CIUDAD SALVADA!';
+  ui.stats.innerHTML=`Distancia: <b>${dist} m</b><br>Récord: <b>${best} m</b><br>¡Derrotaste al Coloso!<br>+100 monedas de recompensa<br>Racha sin caer: ${Math.min(20,survivalStreak)}/20`;
+ }else{
+  survivalStreak=0;
+  ui.title.textContent='¡IMPACTO!';
+  ui.stats.innerHTML=`Distancia: <b>${dist} m</b><br>Récord: <b>${best} m</b><br>¡La racha de partidas sin caer volvió a 0!`;
+ }
+ checkSecretSkins();
+ ui.end.classList.remove('hidden');
+ beep(win?880:110,.35,'sawtooth');
+}
+function fireWeb(emergency=false){if(state!=='PLAY')return;if(hero.jam>0&&!emergency){particles(hero.x,hero.y,'#ffb000',4,40);return}if(emergency){if(hero.rescueCd>0)return;hero.rescueCd=5;hero.jam=0;hero.stability=Math.max(hero.stability,45);hero.invuln=.55;ui.alert.textContent='¡SALVADA DE EMERGENCIA!';beep(760,.15)}hero.web=true;hero.ax=hero.x+125+Math.random()*25;hero.ay=Math.max(20,hero.y-100-Math.random()*35);hero.len=Math.max(75,Math.min(175,Math.hypot(hero.x-hero.ax,hero.y-hero.ay)));hero.vy-=25;particles(hero.x,hero.y,'#fff',6,75)}
+function release(){if(hero.web){hero.web=false;hero.vx=Math.min(410,hero.vx+35);hero.vy-=55;beep(300,.06)}}
+function boost(){if(state!=='PLAY'||hero.boost>0)return;hero.boost=4;hero.vx=Math.min(470,hero.vx+135);hero.vy-=210;hero.invuln=.25;particles(hero.x,hero.y,'#fbbf24',18,140);ui.alert.textContent='¡IMPULSO AÉREO!';beep(700,.16,'sawtooth')}
+function doubleWeb(){if(state!=='PLAY'||hero.doubleCd>0)return;hero.doubleCd=7;hero.stability=Math.min(100,hero.stability+16);particles(hero.x+20,hero.y,'#c4b5fd',22,170);beep(520,.2);if(boss.active&&Math.abs(boss.x-hero.x)<390){boss.hp=Math.max(0,boss.hp-28);boss.x+=22;particles(boss.x,boss.y,'#a78bfa',25,170);ui.alert.textContent='¡IMPACTO DE TELARAÑA DOBLE!';if(boss.hp<=0){ui.bossHealth.style.width='0%';finish(true)}}else ui.alert.textContent='¡TELARAÑA DOBLE!'}
+function update(dt){if(state!=='PLAY')return;time+=dt;if(slow>0){slow-=dt;if(slow<=0)ui.slow.classList.remove('active')}let d=dt*(slow>0?.38:1);hero.doubleCd=Math.max(0,hero.doubleCd-d);hero.rescueCd=Math.max(0,hero.rescueCd-d);hero.boost=Math.max(0,hero.boost-d);hero.invuln=Math.max(0,hero.invuln-d);hero.jam=Math.max(0,hero.jam-d);
+if(hero.web){hero.stability-=d*(21+Math.min(20,dist*.018));if(hero.stability<=0||Math.random()<(hero.stability<30?.008:.0012)){hero.web=false;hero.jam=1.4;shake=7;ui.alert.textContent='¡TELARAÑA SOBRECARGADA!';particles(hero.x,hero.y,'#ff4545',14,120);beep(130,.2)}}
+if(hero.web){hero.vy+=850*d;hero.x+=hero.vx*d;hero.y+=hero.vy*d;let dx=hero.x-hero.ax,dy=hero.y-hero.ay,len=Math.hypot(dx,dy);if(len>hero.len){let nx=dx/len,ny=dy/len;hero.x=hero.ax+nx*hero.len;hero.y=hero.ay+ny*hero.len;let dot=hero.vx*nx+hero.vy*ny;if(dot>0){hero.vx-=dot*nx;hero.vy-=dot*ny}hero.vx+=115*d}hero.angle=Math.atan2(dy,dx)-Math.PI/2}else{hero.stability=Math.min(100,hero.stability+d*27);hero.vy+=850*d;hero.x+=hero.vx*d;hero.y+=hero.vy*d;hero.vx=Math.min(390,hero.vx+45*d);hero.angle=Math.min(.9,hero.vy*.002)}
+if(hero.boost>0)hero.vy-=35*d;
+hero.y=Math.max(28,hero.y);cam=hero.x-145;dist=Math.max(dist,Math.floor((hero.x-120)/14));
+if(dist>250&&!boss.active){boss.active=true;boss.x=hero.x+410;boss.y=90;ui.bossHud.style.display='block';ui.alert.textContent='¡ALERTA: COLOSO DETECTADO!';beep(180,.4,'sawtooth')}
+if(boss.active){boss.phase+=d;boss.x+=(hero.x+285-boss.x)*d*.22;boss.y=88+Math.sin(boss.phase*2)*24;boss.fire-=d;if(boss.fire<=0){boss.fire=1.55+Math.random()*.65;shots.push({x:boss.x-18,y:boss.y+12,vx:-175,vy:(hero.y-boss.y)*.28,life:3});beep(220,.06)}ui.bossHealth.style.width=(boss.hp/boss.max*100)+'%'}
+for(let i=shots.length-1;i>=0;i--){let s=shots[i];s.x+=s.vx*d;s.y+=s.vy*d;s.life-=d;if(Math.hypot(s.x-hero.x,s.y-hero.y)<hero.r+9&&hero.invuln<=0){shots.splice(i,1);hero.stability=Math.max(0,hero.stability-24);hero.vy-=100;hero.invuln=.7;shake=5;particles(hero.x,hero.y,'#fb7185',12,110);ui.alert.textContent='¡ESQUIVA LOS PROYECTILES!';beep(100,.16)}else if(s.life<=0||s.x<cam-40)shots.splice(i,1)}
+if(hero.y+hero.r>=GROUND){hero.y=GROUND-hero.r;finish(false)}
+coinSpawn-=d;
+if(coinSpawn<=0){coinSpawn=1.15+Math.random()*.9;let baseX=hero.x+250+Math.random()*180;for(let j=0;j<3;j++)coinItems.push({x:baseX+j*19,y:95+Math.random()*125,phase:Math.random()*6,got:false})}
+for(let i=coinItems.length-1;i>=0;i--){let c=coinItems[i];c.phase+=d*4;if(Math.hypot(c.x-hero.x,c.y-hero.y)<20){coins++;saveWallet();coinItems.splice(i,1);particles(hero.x,hero.y,'#facc15',9,95);ui.alert.textContent='+1 MONEDA';beep(900,.055)}else if(c.x<cam-35)coinItems.splice(i,1)}
+for(let a of ash){a.x+=a.vx*d;a.y+=a.vy*d;if(a.x<0)a.x=W;if(a.y>H){a.y=0;a.x=Math.random()*W}}
+for(let i=sparks.length-1;i>=0;i--){let p=sparks[i];p.x+=p.vx*d;p.y+=p.vy*d;p.life-=d;if(p.life<=0)sparks.splice(i,1)}
+if(shake>0)shake=Math.max(0,shake-d*22);
+ui.distance.textContent=dist+' m';$('coinHud').textContent=coins;ui.best.textContent='RÉCORD: '+best+' m';ui.stability.style.width=Math.max(0,hero.stability)+'%';ui.stability.style.background=hero.stability<30?'#ef4444':hero.stability<60?'#f59e0b':'#e2e8f0';ui.webState.textContent=hero.jam>0?'LANZATELARAÑAS EN RECARGA':hero.web?'BALANCEANDO':'TELARAÑA LISTA';if(hero.doubleCd>0)$('double').innerHTML='RED DOBLE<br>'+hero.doubleCd.toFixed(1);else $('double').innerHTML='RED DOBLE<br>🕸';if(hero.rescueCd>0)$('rescue').innerHTML='SALVAR<br>'+hero.rescueCd.toFixed(1);else $('rescue').innerHTML='SALVAR<br>R';
+}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
+function draw(){ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#100d1c');g.addColorStop(.55,'#501922');g.addColorStop(1,'#17080d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#c24135';ctx.beginPath();ctx.arc(470,95,29,0,7);ctx.fill();ctx.fillStyle='#190d18';ctx.beginPath();ctx.arc(460,90,27,0,7);ctx.fill();
+for(let b of buildings){let x=((b.x-cam*.32)%1900+1900)%1900-80,y=GROUND-b.h;rect(x,y,b.w,b.h,'#171019');rect(x+5,y-5,b.w*.25,5,'#21131b');for(let l of b.lights)if(l.on)rect(x+l.x,y+l.y,3,4,'#d97736')}
+rect(0,GROUND,W,H-GROUND,'#09070b');for(let i=0;i<48;i++){let x=((i*37-cam)%W+W)%W;rect(x,GROUND-((i*13)%16),8,18,'#24151b')}
+for(let a of ash)rect(a.x,a.y,a.s,a.s,'#c7b6b0');
+for(let c of coinItems){let cx=c.x-cam,cy=c.y+Math.sin(c.phase)*4;ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff1a6';ctx.lineWidth=1;ctx.stroke();rect(cx-1,cy-4,2,8,'#a16207')}
+if(boss.active){let bx=boss.x-cam,by=boss.y;ctx.save();ctx.translate(bx,by);rect(-24,-19,48,37,'#343b4c');rect(-17,-25,34,9,'#596579');rect(-30,-12,8,24,'#737f91');rect(22,-12,8,24,'#737f91');rect(-12,-6,24,7,'#f43f5e');rect(-7,10,14,8,'#1e293b');ctx.restore()}
+for(let s of shots){rect(s.x-cam-5,s.y-5,10,10,'#fb7185');rect(s.x-cam-2,s.y-2,4,4,'#fff')}
+if(hero.web){ctx.strokeStyle='#f8fafc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hero.x-cam,hero.y);ctx.lineTo(hero.ax-cam,hero.ay);ctx.stroke();rect(hero.ax-cam-2,hero.ay-2,4,4,'#fff')}
+ctx.save();ctx.translate(hero.x-cam,hero.y);ctx.rotate(hero.angle);let blink=hero.invuln>0&&Math.floor(time*18)%2===0;if(!blink){let sk=currentSkin();rect(-5,-5,10,13,sk.suit);rect(-4,-12,8,9,sk.mask);rect(-8,-5,4,9,sk.suit);rect(5,-5,4,9,sk.suit);rect(-5,7,4,8,sk.pants);rect(2,7,4,8,sk.pants);rect(-3,-9,2,2,'#fff');rect(2,-9,2,2,'#fff');rect(-1,-1,3,4,'#e5e7eb')}ctx.restore();
+for(let p of sparks){ctx.globalAlpha=Math.max(0,p.life/p.max);rect(p.x-cam,p.y,p.size,p.size,p.color)}ctx.globalAlpha=1;
+if(slow>0){ctx.fillStyle='rgba(180,220,255,.08)';ctx.fillRect(0,0,W,H)}
+ctx.restore()}
+function loop(ts){let dt=Math.min(.04,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
+function pointerDown(e){if(state!=='PLAY')return;e.preventDefault();hold=true;fireWeb()}
+canvas.addEventListener('pointerdown',pointerDown);window.addEventListener('pointerup',()=>{if(hold){hold=false;release()}});
+window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(state!=='PLAY'){start();return}if(!e.repeat){hold=true;fireWeb()}}if(e.code==='KeyR')fireWeb(true);if(e.code==='ShiftLeft'||e.code==='ArrowUp')boost();if(e.code==='KeyE')doubleWeb()});
+window.addEventListener('keyup',e=>{if(e.code==='Space'){hold=false;release()}});
+$('startBtn').onclick=start;
+$('shopBtn').onclick=()=>{checkSecretSkins();renderShop();ui.start.classList.add('hidden');$('shop').classList.remove('hidden')};
+$('shopClose').onclick=()=>{$('shop').classList.add('hidden');ui.start.classList.remove('hidden')};
+$('againBtn').onclick=start;$('boost').onclick=boost;$('double').onclick=doubleWeb;$('rescue').onclick=()=>fireWeb(true);
+ui.sound.onclick=()=>{soundOn=!soundOn;ui.sound.textContent='SONIDO: '+(soundOn?'ON':'OFF');if(soundOn)beep(500,.08)};
+makeWorld();ui.best.textContent='RÉCORD: '+best+' m';renderShop();requestAnimationFrame(ts=>{last=ts;loop(ts)});
+})();
+</script>
+</body>
+</html>
